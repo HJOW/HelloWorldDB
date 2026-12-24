@@ -592,18 +592,21 @@ SELECT * FROM HELLO
 
 1. 코드 및 Markdown 문서는 모두 UTF-8 캐릭터셋으로 작성한다.
 2. 프롬프트 답변 및 주석은 모두 한국어로 작성한다.
-3. git 접근하여 조회 및 pull 은 사용 가능하나, commit 이나 push 는 AI가 해서는 안 된다.
-4. 각 프로젝트 디렉토리 내 PROGRESS.md 문서를 두어, 각 프로젝트별 진행 상황과 인수인계 사항을 공유한다.
+3. 소스코드 작성 시 상수, Scope 가 광범위한 변수, 클래스, 함수 및 메소드에는 주석을 반드시 달아야 한다.
+   이 때 주석의 주 내용은 해당 대상의 사용법 위주로 기재되어야 한다.
+   자바스크립트 코드의 경우 jsdoc, 자바 코드의 경우 javadoc 규격을 준수하여야 한다.
+4. git 접근하여 조회 및 pull 은 사용 가능하나, commit 이나 push 는 AI가 해서는 안 된다.
+5. 각 프로젝트 디렉토리 내 PROGRESS.md 문서를 두어, 각 프로젝트별 진행 상황과 인수인계 사항을 공유한다.
    각 프로젝트 작업 전 이 문서를 반드시 참고한다.
    각 작업 완료 전 PROGRESS.md 문서를 반드시 갱신한다.
    이 프로젝트 전체를 아우르는 공통 진행 상황과 인수인계 상황은 이 프로젝트 루트 경로 내 PROGRESS.md 를 이용한다.
-5. RDBMS 및 Node.js 드라이버는 Node.js 22 이상 버전을 지원해야 한다.
+6. RDBMS 및 Node.js 드라이버는 Node.js 22 이상 버전을 지원해야 한다.
    (당장은 시스템에 설치된 Node.js 를 사용해 테스트하고, 추후 Node.js 22.X 버전 설치 PC에서 전역 테스트 시 문제가 발견되면 수정하는 것으로 한다.)
-6. Node.js 및 자바 패키지명은 `org.duckdns.hjow.helloworlddb` 로 시작하며, 그 뒤에 프로젝트 디렉토리 이름을 소문자로 붙인다.
+7. Node.js 및 자바 패키지명은 `org.duckdns.hjow.helloworlddb` 로 시작하며, 그 뒤에 프로젝트 디렉토리 이름을 소문자로 붙인다.
    rdbms 는 `org.duckdns.hjow.helloworlddb.rdbms`, nodejsDriver 는 `org.duckdns.hjow.helloworlddb.nodejsdriver`,
    jdbc6 는 `org.duckdns.hjow.helloworlddb.jdbc6`, jdbc8 은 `org.duckdns.hjow.helloworlddb.jdbc8`, gui 는 `org.duckdns.hjow.helloworlddb.gui` 이다.
    Python 드라이버의 배포 이름은 `org.duckdns.hjow.helloworlddb.pythondriver`, import 이름은 `helloworlddb` 로 한다.
-7. 타입스크립트 사용 시 타입스크립트 버전 6 에서도 컴파일이 가능하도록 호환성 있게 코드를 작성한다.
+8. 타입스크립트 사용 시 타입스크립트 버전 6 에서도 컴파일이 가능하도록 호환성 있게 코드를 작성한다.
 
 # 구현 계획
 
