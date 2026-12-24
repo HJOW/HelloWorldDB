@@ -3,7 +3,7 @@
 1. Node.js 혹은 bun 으로 동작하는 간단한 구조의 RDBMS를 개발, 접속용 CLI 프로그램 포함
 2. 만든 RDBMS 에 접속, 이용할 수 있도록 하는 Node.js 패키지 개발 (Node.js 용 드라이버)
 3. 만든 RDBMS 를 지원하는 JDBC 개발 (자바 6~7 지원 버전, 자바 8 이상 지원 버전 따로 개발), 그외 Python 3.2 용 드라이버, Windows 용 ODBC 드라이버도 개발
-4. electron 을 이용하여 이 RDBMS 를 GUI 로 이용할 수 있는 DB툴 개발
+4. 자바 8 을 기반으로 이 RDBMS 를 GUI 로 이용할 수 있는 DB툴 개발
 5. 위 4번에서 개발한 DB툴에 MySQL, MariaDB, PostgreSQL 등 타사 오픈소스 DB 이용 기능 추가
 
 # 디렉토리 구조 및 개별 목표
@@ -11,7 +11,7 @@
 1. rdbms - RDBMS 본체 구현, 접속용 CLI 프로그램 포함
 2. nodejsDriver - Node.js 용 드라이버 개발 (Node.js 버전 최소 기준은 rdbms 와 동일, bun 호환성 필요)
 3. jdbc6 - JDBC (자바 6 ~ 7 지원) 개발 - JDBC 인터페이스 4.0 버전으로 개발, 자바 8 이상 버전에서도 사용은 가능해야 함.
-4. gui - GUI DB툴 개발 - 개발된 드라이버를 활용하여야 함
+4. gui - GUI DB툴 개발 (자바 8 기반, 자바 8 이상에서 실행) - 개발된 드라이버(`jdbc8`)를 활용하여야 함
 5. pythonDriver - Python 용 드라이버 개발, 3.2 이상 버전 지원, DB-API 표준 준수
 6. jdbc8 - JDBC (자바 8 이상 지원) 개발 - JDBC 인터페이스 4.2 버전으로 개발
 7. winodbc - Windows 용 ODBC 드라이버 (https://learn.microsoft.com/ko-kr/sql/odbc/microsoft-open-database-connectivity-odbc?view=sql-server-ver17 참고)
@@ -609,7 +609,7 @@ SELECT * FROM HELLO
 
 RDBMS → Node.js 드라이버 순서로 진행한다. 뒤 단계는 앞 단계의 결과물에 의존하므로, 앞 단계의 완료 기준을 채운 뒤 착수한다.
 Python 드라이버는 두 프로젝트 완료 후 진행한다. 세부 순서는 아래 D 절과 `pythonDriver/PROGRESS.md` 를 따른다.
-사용자의 2026-10-20 작업 지시에 따라 `jdbc8`은 13-4, `jdbc6`는 14-4까지 진행한다. GUI DB툴은 보류한다.
+사용자의 2026-10-20 작업 지시에 따라 `jdbc8`은 13-4, `jdbc6`는 14-4까지 진행한다. GUI DB툴은 2026-12-24 작업 지시에 따라 보류를 풀고 15-1부터 진행한다.
 
 ## 공통 방침
 
@@ -670,12 +670,14 @@ Python 드라이버는 두 프로젝트 완료 후 진행한다. 세부 순서�
     - 타입 대응 : BIGINT 는 `bigint`, NUMERIC 은 문자열, 날짜시간은 정밀도를 잃지 않는 형태로 돌려준다.
     - 완료 기준 : 실제 `rdbms` 를 띄워 수행하는 통합 테스트 통과.
 
-## C. JDBC (`jdbc6`, `jdbc8` 착수), GUI DB툴 (`gui` 보류)
+## C. JDBC (`jdbc6`, `jdbc8` 착수), GUI DB툴 (`gui` 착수)
 
 - `jdbc6`는 A와 B의 완료 및 사용자 작업 지시에 따라 착수한다. 단계 번호는 기존 초안의 14-1 ~ 14-5를 유지한다.
   14-1 빌드와 시험 환경 → 14-2 프로토콜 계층 → 14-3 JDBC 4.0 구현 → 14-4 타입 대응까지 이번 작업 범위이다. 14-5 최종 통합 검증은 후속 단계이며 세부 항목은 `jdbc6/PROGRESS.md`를 따른다.
 - 공통 프로토콜 계층은 `jdbc6`에 자바 6 문법·API 범위로 두고 `jdbc8`에도 패키지 선언만 바꾸어 공유한다. 사용자의 추가 작업 지시에 따라 `jdbc8`의 13-1 빌드 → 13-2 프로토콜 → 13-3 JDBC 4.2 → 13-4 타입 대응까지 진행한다. 세부 항목은 `jdbc8/PROGRESS.md`를 따른다.
-- `gui`는 별도 작업 지시 전까지 보류한다. `jdbc8`의 13-5 최종 통합·범용 DB툴 검증은 후속 단계이다.
+- `gui`는 자바 8 과 Swing 기반의 데스크톱 프로그램으로 개발하며 HelloWorldDB 접속에는 `jdbc8`을 사용한다. (2026-12-24 사용자 결정. 이전의 Electron 계획은 폐기) 단계는 15(HelloWorldDB 용), 16(타사 DB 지원)이고 세부 항목은 `gui/PROGRESS.md`를 따른다.
+  기본 룩앤필은 Nimbus이고 설정 창에서 바꿀 수 있게 한다. SQL 편집기의 구문 강조와 줄번호는 SyntaxPane(https://github.com/freeplane/SyntaxPane)을 쓴다. (2026-12-24 사용자 결정)
+  2026-12-24 작업 지시에 따라 15-1부터 착수했다. `jdbc8`의 13-5 최종 통합·범용 DB툴 검증은 후속 단계이다.
 - JDBC 지원 범위는 상세 8-1을 따른다. `jdbc6`는 자바 6~7용 JDBC 4.0이며 자바 8 이상에서도 사용 가능해야 하고, `jdbc8`은 자바 8 이상용 JDBC 4.2이다. 자바 5는 지원하지 않는다.
 - RDBMS 사양 중 이들을 위한 부분(TLS 1.2를 쓸 수 없는 자바 6 환경용 TLS 최소 버전 설정, 메타데이터 조회용 딕셔너리 뷰)은 그대로 구현한다.
 

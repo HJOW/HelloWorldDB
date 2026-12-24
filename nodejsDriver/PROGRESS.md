@@ -247,7 +247,7 @@ AGENTS.md 지켜야 할 사항 5의 Node.js 22.x 후속 검증을 `VM-W11-Codex`
 - 서버 동작 가운데 드라이버가 알아낸 것 : (1) 정수 파라미터의 산술(`? + 0`)과 집계(`COUNT(*)`)는 `BIGINT` 로 온다. (2) 서버가 먼저 끊으면 `id: 0` 오류(`57P01`·`57P05`)가 오고 그 뒤 연결이 닫힌다. (3) 열린 커서가 16개를 넘으면 그 `execute` 가 `53400` 이다. (4) 문자열 파라미터의 `CAST(? AS 숫자)` 가 서버 결함으로 `XX000` 이었으나 고쳤다(`rdbms/PROGRESS.md`).
 - bun 으로 실행할 때 TLS 클라이언트의 `minVersion`·`maxVersion` 옵션이 적용되지 않고, TLS 가 아닌 서버에 TLS 로 접속하면 오류 코드가 Node.js 와 다르다(인증서가 빈 `ERR_TLS_CERT_ALTNAME_INVALID`). `isCertificateError` 가 이를 처리한다. 구버전 TLS(1.0) 시험은 Node.js 에서만 돈다. 자세한 것은 protocol.md 16절.
 - 드라이버는 TCP 와 UDP 로만 접속한다. 로컬 전용 채널과 데몬 제어(구동, 종료, 상태 조회)는 CLI 의 몫이며 드라이버의 범위가 아니다.
-- `gui` 는 보류 중이지만 나중에 이 드라이버를 쓰게 된다. 이름이 정해진 공개 API 는 `src/index.ts` 에서 내보내는 것뿐이다.
+- `gui` 는 자바 8 기반으로 계획이 바뀌어(2026-12-24) 이 드라이버를 쓰지 않는다. `jdbc8` 을 쓴다. 이름이 정해진 공개 API 는 `src/index.ts` 에서 내보내는 것뿐이다.
 - 타입 선언 인자의 전체 생략은 DECIMAL/DEC/NUMERIC (10,3), VARCHAR/NVARCHAR 길이 65,535이다. 실제 컬럼의 정밀도/소수 자릿수/길이는 서버 메타데이터(`result.columns`)를 따르며 결과 값을 기본값에 맞춰 재가공하지 않는다. [rdbms 타입 정책](../rdbms/docs/data-types.md)을 참고한다.
 - 타입스크립트 6 에서 컴파일되어야 한다(지켜야 할 사항 7). 개발 의존성을 6 으로 묶어 두었다. 7 로 올리지 않는다.
 

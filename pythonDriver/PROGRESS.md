@@ -334,7 +334,7 @@ PEP 249 의 계층(`Error` → `InterfaceError`, `DatabaseError` → `DataError`
   `rdbms` 는 빌드된 결과(`rdbms/dist`)로 띄운다. (`npm run build`. Node.js 22 이상 또는 bun)
 - `rdbms` 는 `hwdb start` 로 데몬을 띄우고 `hwdb stop` 으로 끝낸다. 시험용 설치 디렉토리는 `HWDB_INSTALL_DIR` 로 바꾼다 ([rdbms/docs/cli.md](../rdbms/docs/cli.md)). 같은 포트 번호의 인스턴스를 둘 띄울 수 없으므로 시험마다 빈 포트를 고른다.
 - DECIMAL/DEC/NUMERIC 의 선언 인자를 모두 생략하면 (10,3), VARCHAR/NVARCHAR 의 최대·기본 길이는 65,535 이다. 실제 컬럼의 길이·정밀도·소수 자릿수는 서버 메타데이터를 따르고 결과 값을 기본값에 맞춰 다시 가공하지 않는다.
-- `gui` 는 보류 중이며 `nodejsDriver` 를 쓴다. 이 드라이버를 쓰는 프로젝트는 아직 없다.
+- `gui` 는 `jdbc8` 을 쓴다(2026-12-24 자바 8 기반으로 계획 변경). 이 드라이버를 쓰는 프로젝트는 아직 없다.
 
 ## 작업 이력
 
