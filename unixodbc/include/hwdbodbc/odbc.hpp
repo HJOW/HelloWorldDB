@@ -11,6 +11,9 @@
 #include <sqlext.h>
 #include <sqlucode.h>
 
+#include <cstdint>
+#include <type_traits>
+
 #if !defined(SQL_ATTR_UNIXODBC_VERSION)
 #error "unixODBC 헤더가 필요하다. iODBC 등 다른 Driver Manager 는 지원하지 않는다."
 #endif
@@ -24,3 +27,18 @@
 #endif
 
 static_assert(sizeof(SQLWCHAR) == 2, "SQLWCHAR 가 2바이트인 unixODBC 빌드만 지원한다.");
+static_assert(sizeof(SQLLEN) == sizeof(void *), "SQLLEN 크기가 포인터 크기와 같아야 한다.");
+static_assert(sizeof(SQLULEN) == sizeof(void *), "SQLULEN 크기가 포인터 크기와 같아야 한다.");
+static_assert(sizeof(SQLINTEGER) == 4 && sizeof(SQLUINTEGER) == 4, "ODBC 정수 폭이 다르다.");
+static_assert(sizeof(SQLSMALLINT) == 2, "SQLSMALLINT 는 2바이트여야 한다.");
+static_assert(std::is_signed_v<SQLLEN> && std::is_unsigned_v<SQLULEN>, "SQLLEN 부호 규칙이 다르다.");
+
+// 빌드 기본 가시성이 hidden 이므로 ODBC 진입점 정의는 모두 기본 가시성으로 내보낸다.
+#if defined(_WIN32)
+#ifndef SQL_API
+#define SQL_API __declspec(dllexport)
+#endif
+#else
+#undef SQL_API
+#define SQL_API __attribute__((visibility("default")))
+#endif

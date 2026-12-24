@@ -1,6 +1,6 @@
 # ODBC API·속성·길이 계약
 
-**이 문서의 표는 최종 목표와 검증 의무이다.** 아직 구현된 ODBC 진입점은 없다. (UO-0/UO-1 골격만 있다)
+**이 문서의 표는 구현·검증 계약이다.** UO-0 ~ UO-13 에서 모든 ODBC 진입점·속성·descriptor 를 구현하고 시험했다.
 드라이버 .so 생성, 직접 `dlopen`, unixODBC Manager 경유, 실제 서버, 범용 앱의 증거를 서로 합치지 않는다.
 
 - ODBC 목표는 **3.8** 이고, Core 인터페이스와 서버가 제공하는 트랜잭션·카탈로그를 구현 대상으로 한다.
@@ -14,12 +14,12 @@
 - ANSI 이름과 W 이름을 **각각 export** 한다. (`B/W`) 접미사 `A` 만 있는 함수는 만들지 않는다.
 - ANSI 경로의 `SQLCHAR` 는 **UTF-8** 이다. 서버가 UTF-8 만 쓰므로 드라이버도 UTF-8 만 받는다. 올바르지 않은 UTF-8 은 `22021` 이다. 다른 로캘의 바이트를 조용히 해석하지 않는다.
 - W 경로의 `SQLWCHAR` 는 unixODBC 2.3.x 기본값인 **2바이트 UTF-16** 이다. `SQL_WCHART_CONVERT` 로 `wchar_t`(Linux 4바이트)를 쓰는 unixODBC 빌드는 이 프로젝트의 지원 대상이 아니다. 빌드 시 `sizeof(SQLWCHAR)` 를 확인하고, 4바이트면 구성 단계에서 실패시킨다.
-- 길이 단위는 호출 형태에 따라 다르다. 이 표의 `길이` 열에 적은 것은 **UO-2에서 시험으로 고정할 계약**이다.
-  - 입력 문자열(`SQLConnect`, `SQLDriverConnect`, `SQLExecDirect`, `SQLPrepare`, `SQLNativeSql`, `SQLSetCursorName`) : ANSI는 바이트, W는 **SQLWCHAR 개수**.
+- 길이 단위는 호출 형태에 따라 다르다. UO-2·통합 시험으로 다음처럼 확정했다.
+  - 입력 문자열(`SQLConnect`, `SQLDriverConnect`, `SQLExecDirect`, `SQLPrepare`, `SQLNativeSql`, `SQLSetCursorName`) : ANSI는 UTF-8 바이트 수, W는 **SQLWCHAR(UTF-16 코드 단위) 개수**.
   - 버퍼 함수(`SQLBindCol`, `SQLGetData`, `SQLBindParameter`, `SQLPutData`) : `BufferLength` 는 **바이트**.
-  - 정보 반환(`SQLGetInfo`, `SQLColAttribute`, `SQLGetDiagRec`, `SQLGetDiagField`) : 함수별 ODBC 규약과 unixODBC가 넘기는 단위를 그대로 따르며, UO-2에서 ANSI/W 양쪽을 시험해 이 문서에 확정한다. 지금 단정하지 않는다.
-- 종료 NUL 은 반환 길이에 포함하지 않는다.
-- `SQLColAttribute` 문자열 속성의 `BufferLength` 단위는 UO-2에서 `isql`/`iusql` 로 확인해 고정한다. 확인 전의 추측을 계약으로 쓰지 않는다.
+  - `SQLDescribeColW`/`SQLGetCursorNameW`/`SQLGetDiagRecW`/`SQLGetDescRecW` 의 반환 문자열 길이는 **SQLWCHAR 개수**.
+  - `SQLColAttributeW`·`SQLGetInfoW`·`SQLGetDiagFieldW`·`SQLGetDescFieldW` 의 `BufferLength` 와 반환 길이는 **바이트**이다. W 경로에서 홀수 바이트 길이가 금지된 함수(`SQLGetDescFieldW` 등)는 `HY090` 이다.
+  - 종료 NUL 은 반환 길이에 포함하지 않는다.
 - 진단 메시지의 `SQLSTATE` 와 native 번호는 서버 값을 보존한다. (영문 메시지 고정)
 
 ## 2. 함수·export 표
@@ -91,10 +91,10 @@ ODBC 2.x 레거시 이름(`SQLAllocEnv`, `SQLAllocConnect`, `SQLAllocStmt`, `SQL
 ## 3. ODBC 3.8 협상과 능력 보고
 
 - ENV 에서 `SQL_OV_ODBC2`, `SQL_OV_ODBC3`, `SQL_OV_ODBC3_80` 을 받는다. 다른 값은 `HY024`, DBC 할당 뒤 변경은 `HY010`.
-- 최종 `SQL_DRIVER_ODBC_VER` 는 `03.80` 이다. UO-8(reset)·UO-13(적합성) 전에는 3.8 완성을 광고하지 않는다. UO-9 까지는 `03.00` 으로 시작하고 단계 완료 시 올린다.
+- 최종 `SQL_DRIVER_ODBC_VER` 는 `03.80` 이다. UO-8(reset)·UO-13(적합성) 시험을 마친 뒤 3.8 완성을 광고한다. `SQL_DRIVER_NAME` 은 `libhwdbodbc.so` 이다.
 - 모든 바인딩·GetData·descriptor 설정에서 C 타입을 검사한다. 정의되지 않은 C 타입 `HY003`, 정의되지 않은 SQL 타입 `HY004`, 알려졌지만 미지원인 변환 `HYC00`/`07006`.
 - `SQL_ASYNC_MODE=SQL_AM_NONE`, `SQL_ASYNC_DBC_FUNCTIONS=SQL_ASYNC_DBC_NOT_CAPABLE`. 비동기 활성화는 `HYC00`.
-- `SQL_ODBC_INTERFACE_CONFORMANCE=SQL_OIC_CORE` 는 Core 호출 형태 시험을 모두 통과한 뒤에만 보고한다.
+- `SQL_ODBC_INTERFACE_CONFORMANCE=SQL_OIC_CORE` 를 보고하며 Core 호출 형태 시험을 모두 통과했다.
 - `SQL_TXN_CAPABLE=SQL_TC_DDL_COMMIT`, 기본·유일 격리 수준은 `SQL_TXN_READ_COMMITTED`, `CURSOR_COMMIT_BEHAVIOR`/`CURSOR_ROLLBACK_BEHAVIOR=SQL_CB_PRESERVE`.
 - 카탈로그는 없음(`SQL_CATALOG_NAME='N'`). **테이블스페이스는 `TABLE_SCHEM`** 에 대응한다. `CURRENT_CATALOG` 로 `USE` 를 실행하지 않는다.
 - 식별자 인용 문자는 큰따옴표, 최대 128자. `SQL_MAX_CONCURRENT_ACTIVITIES` 는 서버 커서 한도 16을 보고하며, 이는 요청 병렬 실행을 뜻하지 않는다.

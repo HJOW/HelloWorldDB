@@ -1,0 +1,9 @@
+; unixODBC 드라이버 등록 예시이다.
+; 배포판마다 라이브러리 디렉터리가 다르므로 install.sh 가 만든 경로나 실제 설치 경로로 바꾼다.
+; 시스템 /etc/odbcinst.ini 를 직접 고치지 말고 ODBCSYSINI 격리 시험에서는 임시 디렉터리의
+; odbcinst.ini 에 이 절을 복사한다.
+[HelloWorldDB ODBC Driver]
+Description=HelloWorldDB ODBC Driver
+Driver=/usr/lib/x86_64-linux-gnu/odbc/libhwdbodbc.so
+Setup=/usr/lib/x86_64-linux-gnu/odbc/libhwdbodbcs.so
+DriverODBCVer=03.80

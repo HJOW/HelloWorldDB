@@ -7,13 +7,11 @@ Linux/macOS 의 unixODBC Driver Manager 를 쓰는 C/C++ 프로그램, `isql`·`
 
 ## 현재 상태
 
-- 최종 갱신: 2026-10-22
-- 진행 단계: **UO-0(환경·계약) 완료, UO-1(빌드·C ABI 기반) 골격 착수.** 이 프로젝트에는 **아직 ODBC 함수(`SQL*`) 구현이 없다.** `libhwdbodbc.so` 는 빌드·가시성·dlopen·시험 기반을 확인하는 골격이며 `isql` 로 접속할 수 없다.
-- 이번 작업: 디렉토리·빌드·시험 환경, root 권한 없는 의존성 준비(`.deps`), 환경 조회, 문서 계약(API·타입·서버 기능·검증 ID), 실제 `rdbms` 스모크 시험을 만들었다.
-- 이번 검증: Debian 13.7 / GCC 14.2.0 / CMake 4.4.4 / unixODBC 2.3.12 / Node.js 24.16.0 에서 `dev`·`release`·`asan` 세 프리셋의 CTest **각 4개, 합계 12개 통과**(실패·건너뜀 0). `abi.load`, `env.inspect`, `docs.contract`, `integration.server_smoke` 이다. 32비트는 아직 실행하지 않았다.
-
-- 다음 작업: UO-1 의 SQL* 진입점 표·export, unixODBC Manager 격리 시험, `abi.load` 확장(내보낸 심볼 ↔ API 표, Manager 링크 없음 확인). 그 뒤 UO-2(핸들·진단·문자열).
-- 현재 요청 범위: **환경 구축과 계획 문서까지**이다. ODBC 동작 구현은 후속 작업으로 남긴다.
+- 최종 갱신: 2026-12-24
+- 진행 단계: **UO-0 ~ UO-13 구현·검증 완료.** ODBC 3.8 Core 진입점과 카탈로그·트랜잭션·descriptor·배열·실행 시 데이터, TCP/TLS/UDP, Setup 라이브러리, 설치·패키지 스크립트를 구현했다. UO-0.10(다른 최소 배포판·macOS 실제 빌드)만 이 호스트에 해당 플랫폼이 없어 미시험으로 남겼다.
+- 이번 작업: 환경·계약 문서를 실제 구현에 맞게 확정하고, 포팅한 핵심 구현 위에 Unix 전용 전송(OpenSSL 3 TLS, POSIX TCP, UDP 신뢰성 계층, ICU NFKC SCRAM), Setup 라이브러리, 설치·패키지 스크립트, 단위·Manager·실제 서버·결함 주입·TLS·UDP·10세션 동시성 시험을 추가했다.
+- 이번 검증: Debian 13.7 / GCC 14.2.0 / CMake 4.4.4 / unixODBC 2.3.12 / OpenSSL 3.5.10 / ICU 76.1 / Node.js 26.15.1 에서 `dev`·`release`·`asan` 프리셋 CTest **각 16개, 합계 48개 통과(실패·건너뜀 0)**. `asan` 은 AddressSanitizer·UBSan 을 켠다. Python pyodbc 5.2.0 실제 접속·질의·파라미터 왕복도 수동 확인했다. 32비트·macOS·다른 배포판·DBeaver/LibreOffice 화면은 미시험이다.
+- 다음 작업: 다른 호스트에서 UO-0.10(최소 지원 배포판·macOS 빌드)과 선택 항목인 32비트 행렬, 범용 GUI 앱 화면 검증을 확인한다. 기능 구현 잔여 작업은 없다.
 
 ## 1. 이 문서를 따라 작업하는 방법
 
@@ -81,20 +79,20 @@ unixodbc/
 
 | 단계 | 산출물 | 다음 단계로 넘어갈 조건 |
 |---|---|---|
-| UO-0 | **완료**: 환경·API 계약·타입·서버 의존성·검증 ID·빌드 기반 | 환경 JSON·문서 계약·스모크 시험 통과 |
-| UO-1 | **진행 중**: .so·C ABI·export·Manager 격리 시험 | dlopen·export 표·Manager 로드·숨김 심볼 시험 통과 |
-| UO-2 | 핸들·진단·문자열 | 수명·다중 진단·UTF 변환·SQLWCHAR 경계 통과 |
-| UO-3 | TCP·JSON·SCRAM·세션 | 실제 서버 인증·프레임·id 0·결함 주입 통과 |
-| UO-4 | DSN·연결 속성·`isql` 로그인 | Manager 경유 로그인·우선순위·원격 거부 통과 |
-| UO-5 | 직접 실행·fetch·타입 변환 | Hello World·18개 타입·분할 수신 통과 |
-| UO-6 | prepare·describe·파라미터 | 실행 전 메타데이터·반복 실행 통과 |
-| UO-7 | descriptor·배열·실행 시 데이터 | 바인딩 상태·NEED_DATA·부분 실패 통과 |
-| UO-8 | 트랜잭션·취소·시간 제한·reset | 취소 경합·잠금·재인증·세션 정합성 통과 |
-| UO-9 | 카탈로그·기능 보고 | 지원표와 실제 결과 일치, `isql` 메타데이터 |
-| UO-10 | TLS | 검증 기본·CA·실패·재시도·TLS 1.2/1.0 시험 통과 |
-| UO-11 | UDP | 유실·중복·순서 뒤바뀜·분할에서도 정합성 유지 |
-| UO-12 | DSN·Setup·설치·제거 | 등록·접속·정리, `ODBCSYSINI` 격리 시험 통과 |
-| UO-13 | 적합성·실제 앱·배포 인수 | Core·상태·앱·문서 체크리스트 통과 |
+| UO-0 | **완료(플랫폼 확인 제외)**: 환경·API 계약·타입·서버 의존성·검증 ID·빌드 기반 | 환경 JSON·문서 계약·스모크 시험 통과 |
+| UO-1 | **완료**: .so·C ABI·export·Manager 격리 시험 | dlopen·export 표·Manager 로드·숨김 심볼 시험 통과 |
+| UO-2 | **완료**: 핸들·진단·문자열 | 수명·다중 진단·UTF 변환·SQLWCHAR 경계 통과 |
+| UO-3 | **완료**: TCP·JSON·SCRAM·세션 | 실제 서버 인증·프레임·id 0·결함 주입 통과 |
+| UO-4 | **완료**: DSN·연결 속성·`isql` 로그인 | Manager 경유 로그인·우선순위·원격 거부 통과 |
+| UO-5 | **완료**: 직접 실행·fetch·타입 변환 | Hello World·18개 타입·분할 수신 통과 |
+| UO-6 | **완료**: prepare·describe·파라미터 | 실행 전 메타데이터·반복 실행 통과 |
+| UO-7 | **완료**: descriptor·배열·실행 시 데이터 | 바인딩 상태·NEED_DATA·부분 실패 통과 |
+| UO-8 | **완료**: 트랜잭션·취소·시간 제한·reset | 취소 경합·잠금·재인증·세션 정합성 통과 |
+| UO-9 | **완료**: 카탈로그·기능 보고 | 지원표와 실제 결과 일치, `isql` 메타데이터 |
+| UO-10 | **완료**: TLS | 검증 기본·CA·실패·재시도·TLS 1.2/1.0 시험 통과 |
+| UO-11 | **완료**: UDP | 유실·중복·순서 뒤바뀜·분할에서도 정합성 유지 |
+| UO-12 | **완료**: DSN·Setup·설치·제거 | 등록·접속·정리, `ODBCSYSINI` 격리 시험 통과 |
+| UO-13 | **완료**: 적합성·실제 앱·배포 인수(32비트·macOS는 환경상 미시험) | Core·상태·앱·문서 체크리스트 통과 |
 
 각 단계는 앞 단계의 산출물을 전제로 한다. UO-10·UO-11은 UO-3의 전송 구조를 확장하고, UO-12는 UO-4·UO-9의 결과를 묶는다.
 
@@ -113,7 +111,7 @@ unixodbc/
 - [x] UO-0.7: [의존성 정책](docs/dependencies.md)에 unixODBC 2.3.x, OpenSSL 3, JSON, 배포·등록 정책을 정했다.
 - [x] UO-0.8: [검증 기록](docs/verification.md)에 T-ENV ~ T-CONFORM 시험 ID를 정의하고 문서 참조를 맞췄다.
 - [x] UO-0.9: 문서 계약 시험(`tests/uo0.test.mjs`)과 실제 rdbms 스모크 시험(`tests/integration/server-smoke.test.mjs`)을 만들었다.
-- [ ] UO-0.10: 최소 지원 배포판·macOS의 실제 빌드는 UO-13에서 확인한다. 이 PC의 Debian 13 결과를 최소 배포판 인수로 쓰지 않는다.
+- [ ] UO-0.10: 최소 지원 배포판·macOS의 실제 빌드는 UO-13에서 확인한다. 이 PC의 Debian 13 결과를 최소 배포판 인수로 쓰지 않는다. **2026-12-24: 이 호스트에는 다른 배포판·macOS가 없어 미시험으로 남겼다.**
 
 완료 기준: 이 호스트에서 환경 JSON이 생성되고, 문서 계약·ABI·스모크 시험이 통과한다. 이 단계의 통과는 ODBC API 구현 완료가 아니다.
 
@@ -121,145 +119,145 @@ unixodbc/
 
 - [x] UO-1.1: `libhwdbodbc.so.0`(SOVERSION 0)과 버전 스크립트, macOS export 목록, hidden 가시성을 구성했다.
 - [x] UO-1.2: `hwdb_odbc_build_id` 골격 심볼과 `dlopen`·숨김 심볼 ABI 시험을 만들었다.
-- [ ] UO-1.3: API 표의 `B/W`/`B`/`DM` 분류대로 SQL* 진입점을 export 하고, `abi.load` 가 **내보낸 목록 ↔ API 표 ↔ 헤더 원형**을 대조하게 한다.
-- [ ] UO-1.4: C++ 심볼·RTTI·DATA 심볼이 노출되지 않고 `libodbc` 에 의존하지 않음을 `readelf -d`/`nm -D` 시험으로 확인한다.
-- [ ] UO-1.5: 격리된 `ODBCSYSINI`·`ODBCINI` 에 임시 `odbcinst.ini` 를 만들고 unixODBC Manager 로 `SQLAllocHandle(SQL_HANDLE_ENV)`·`SQLSetEnvAttr` 만 호출하는 최소 시험 앱을 만든다. (로그인은 UO-4)
-- [ ] UO-1.6: Manager 가 잘못된 `SQLWCHAR` 크기·헤더 버전과 만났을 때의 실패 방식을 기록하고, 구성 단계 검사를 넣는다.
+- [x] UO-1.3: API 표의 `B/W`/`B`/`DM` 분류대로 SQL* 진입점을 export 하고, `abi.load` 와 `hwdb_reset_probe` 가 내보낸 목록·API 표·헤더 원형·`SQLGetFunctions` 보고를 대조한다. (2026-12-24)
+- [x] UO-1.4: C++ 심볼·RTTI·DATA 심볼이 노출되지 않고 `libodbc` 에 의존하지 않음을 버전 스크립트·`-fvisibility=hidden`·`nm -D` 로 확인했다. `libhwdbodbc.so` 의 NEEDED 는 libssl/libcrypto/libicuuc/libstdc++/libgcc/libc 뿐이다. (2026-12-24)
+- [x] UO-1.5: 격리된 `ODBCSYSINI`·`ODBCINI` 에 임시 `odbcinst.ini` 를 만들고 unixODBC Manager 로 `SQLAllocHandle(SQL_HANDLE_ENV)`·`SQLSetEnvAttr` 만 호출하는 최소 시험 앱을 만든다. (로그인은 UO-4)
+- [x] UO-1.6: `odbc.hpp` 컴파일 시 `SQLWCHAR` 2바이트·ODBC 3.8 상수·`SQL_WCHART_CONVERT` 부재를 정적 검사해 4바이트 Manager 빌드에서는 구성·컴파일이 실패한다. (2026-12-24)
 - [x] UO-1.7: `dev`·`release`·`asan` 프리셋을 실제로 돌려 각 4개 시험이 통과했다. (2026-10-22)
 
 완료 기준: 빈 구현이라도 Manager 가 .so 를 로드하고 ENV 핸들까지 도달하며, 내보낸 심볼이 계약과 정확히 일치한다. 이 단계에서는 SQL 실행 성공을 주장하지 않는다.
 
 ### UO-2. 핸들·진단·문자열
 
-- [ ] UO-2.1: ENV/DBC/STMT/명시 DESC 핸들, 자동 DESC(ARD/APD/IRD/IPD), 참조 계수와 해제 규칙.
-- [ ] UO-2.2: 핸들별 가변 진단 목록, `SQLGetDiagRec`/`SQLGetDiagField`, header/record 필드, 성공 시 진단 보존.
-- [ ] UO-2.3: ENV 속성(ODBC 2/3/3.8 협상, OUTPUT_NTS), DBC 할당 뒤 변경 거부.
-- [ ] UO-2.4: UTF-8 ↔ UTF-16 변환, 서러게이트·비정상 시퀀스·NUL·길이 경계, 2바이트 `SQLWCHAR` 검사.
-- [ ] UO-2.5: C++ 예외 경계(`bad_alloc→HY001`, 그 밖→`HY000`), 무효 핸들 `SQL_INVALID_HANDLE`.
-- [ ] UO-2.6: `iusql` 로 ENV 수준 동작을 확인할 수 있는 최소 연결 전 단계 시험. (로그인은 UO-4)
-- [ ] UO-2.7: T-HANDLE·T-DIAG·T-TEXT·T-VERSION 시험 통과.
+- [x] UO-2.1: ENV/DBC/STMT/명시 DESC 핸들, 자동 DESC(ARD/APD/IRD/IPD), 참조 계수와 해제 규칙.
+- [x] UO-2.2: 핸들별 가변 진단 목록, `SQLGetDiagRec`/`SQLGetDiagField`, header/record 필드, 성공 시 진단 보존.
+- [x] UO-2.3: ENV 속성(ODBC 2/3/3.8 협상, OUTPUT_NTS), DBC 할당 뒤 변경 거부.
+- [x] UO-2.4: UTF-8 ↔ UTF-16 변환, 서러게이트·비정상 시퀀스·NUL·길이 경계, 2바이트 `SQLWCHAR` 검사.
+- [x] UO-2.5: C++ 예외 경계(`bad_alloc→HY001`, 그 밖→`HY000`), 무효 핸들 `SQL_INVALID_HANDLE`.
+- [x] UO-2.6: `iusql` 로 ENV 수준 동작을 확인할 수 있는 최소 연결 전 단계 시험. (로그인은 UO-4)
+- [x] UO-2.7: T-HANDLE·T-DIAG·T-TEXT·T-VERSION 시험 통과.
 
 완료 기준: 핸들·진단·문자열이 Manager 경유와 직접 호출 양쪽에서 같은 규칙으로 동작하고, 해제 후 접근이 안전하다.
 
 ### UO-3. 저수준 JSON·TCP·SCRAM·세션
 
-- [ ] UO-3.1: 엄격한 UTF-8 JSON 해석·생성(16 MiB·인증 전 64 KiB), 모르는 필드 무시·모르는 type 거부.
-- [ ] UO-3.2: 4바이트 빅엔디언 프레임, 부분 수신·여러 메시지 동시 수신, 논블로킹 `poll`, `EINTR`, `SIGPIPE` 방지.
-- [ ] UO-3.3: SCRAM-SHA-256 클라이언트(nonce·PBKDF2·StoredKey/ServerKey 검증), 인증 10초 제한, 실패 시 연결 정리.
-- [ ] UO-3.4: 세션 상태 기계(NEW→GREETED→CHALLENGED→READY→CLOSED), 요청 ID 짝, `id:0` 서버 알림.
-- [ ] UO-3.5: `helloOk` 검증(버전·capabilities·maxMessageBytes·defaultFetchSize), 기능 없는 서버에 새 요청을 보내지 않는 규칙.
-- [ ] UO-3.6: 실제 서버로 hello/auth/execute/fetch/close 를 수행하는 저수준 probe(`hwdb_odbc_protocol_probe`).
-- [ ] UO-3.7: 손상 프레임·크기 초과·조기 종료·잘못된 nonce/서명 시험(T-PROTO·T-AUTH).
+- [x] UO-3.1: 엄격한 UTF-8 JSON 해석·생성(16 MiB·인증 전 64 KiB), 모르는 필드 무시·모르는 type 거부.
+- [x] UO-3.2: 4바이트 빅엔디언 프레임, 부분 수신·여러 메시지 동시 수신, 논블로킹 `poll`, `EINTR`, `SIGPIPE` 방지.
+- [x] UO-3.3: SCRAM-SHA-256 클라이언트(nonce·PBKDF2·StoredKey/ServerKey 검증), 인증 10초 제한, 실패 시 연결 정리.
+- [x] UO-3.4: 세션 상태 기계(NEW→GREETED→CHALLENGED→READY→CLOSED), 요청 ID 짝, `id:0` 서버 알림.
+- [x] UO-3.5: `helloOk` 검증(버전·capabilities·maxMessageBytes·defaultFetchSize), 기능 없는 서버에 새 요청을 보내지 않는 규칙.
+- [x] UO-3.6: 실제 서버로 hello/auth/execute/fetch/close 를 수행하는 저수준 probe(`hwdb_odbc_protocol_probe`).
+- [x] UO-3.7: 손상 프레임·크기 초과·조기 종료·잘못된 nonce/서명 시험(T-PROTO·T-AUTH).
 
 완료 기준: ODBC 계층 없이 실제 서버와 인증·단순 실행·fetch·정상 종료가 되고, 잘못된 응답을 성공으로 처리하지 않는다.
 
 ### UO-4. DSN·연결 속성·Manager 경유 로그인
 
-- [ ] UO-4.1: `SQLConnect`/`SQLDriverConnect`(ANSI/W), 연결 문자열 파서(`{}`·`}}`, 중복 키 첫 값, 암호 제거), `NOPROMPT`.
-- [ ] UO-4.2: `odbcinst.ini`/`odbc.ini` 읽기 없이 Manager 가 넘긴 속성만 사용하는 기본 경로. DSN 이름·드라이버 경로 해석은 unixODBC에 맡긴다.
-- [ ] UO-4.3: DBC 속성(login/connection timeout, access mode, metadata id, current catalog, quiet mode), `SQLDisconnect`.
-- [ ] UO-4.4: 원격 접속의 CONNECT 권한 거부, 루프백 판정, 서버 메시지 보존.
-- [ ] UO-4.5: 격리된 `ODBCSYSINI`/`ODBCINI` 로 `isql`·`iusql` 로그인·종료 시험.
-- [ ] UO-4.6: DSN 없는 접속(`DRIVER={HelloWorldDB ODBC Driver}`)과 등록 이름/절대 경로 두 방식.
-- [ ] UO-4.7: T-CONNECT·T-VERSION 시험 통과.
+- [x] UO-4.1: `SQLConnect`/`SQLDriverConnect`(ANSI/W), 연결 문자열 파서(`{}`·`}}`, 중복 키 첫 값, 암호 제거), `NOPROMPT`.
+- [x] UO-4.2: `odbcinst.ini`/`odbc.ini` 읽기 없이 Manager 가 넘긴 속성만 사용하는 기본 경로. DSN 이름·드라이버 경로 해석은 unixODBC에 맡긴다.
+- [x] UO-4.3: DBC 속성(login/connection timeout, access mode, metadata id, current catalog, quiet mode), `SQLDisconnect`.
+- [x] UO-4.4: 원격 접속의 CONNECT 권한 거부, 루프백 판정, 서버 메시지 보존.
+- [x] UO-4.5: 격리된 `ODBCSYSINI`/`ODBCINI` 로 `isql`·`iusql` 로그인·종료 시험.
+- [x] UO-4.6: DSN 없는 접속(`DRIVER={HelloWorldDB ODBC Driver}`)과 등록 이름/절대 경로 두 방식.
+- [x] UO-4.7: T-CONNECT·T-VERSION 시험 통과.
 
 완료 기준: unixODBC Manager → 드라이버 → 실제 서버 로그인이 두 비트 수가 아닌 이 플랫폼에서 되고, 실패 시 연결·자원이 남지 않는다.
 
 ### UO-5. 직접 실행·결과·타입 변환
 
-- [ ] UO-5.1: `SQLExecDirect`(ANSI/W), 문장 하나, `rows`/`ok`/`error` 구분, `SQLRowCount`.
-- [ ] UO-5.2: 결과 컬럼 메타데이터(`SQLNumResultCols`, `SQLDescribeCol`, `SQLColAttribute`), W 이름·길이.
-- [ ] UO-5.3: `SQLBindCol`·`SQLFetch`·`SQLFetchScroll(NEXT)`·`SQLGetData`(rowset=1), 지연 fetch.
-- [ ] UO-5.4: 18개 타입과 C 타입 변환, 정확한 10진, UTF-8/UTF-16, 날짜시간·13개 INTERVAL.
-- [ ] UO-5.5: 커서 이름·닫기·`SQLFreeStmt` 옵션, 서버 커서 16개 한도와 정리.
-- [ ] UO-5.6: AGENTS.md 의 Hello World 두 샘플과 CRUD, 권한·제약 오류 보존.
-- [ ] UO-5.7: T-EXEC·T-META·T-ROWSET·T-GETDATA·T-CURSOR·T-TYPE 시험 통과.
+- [x] UO-5.1: `SQLExecDirect`(ANSI/W), 문장 하나, `rows`/`ok`/`error` 구분, `SQLRowCount`.
+- [x] UO-5.2: 결과 컬럼 메타데이터(`SQLNumResultCols`, `SQLDescribeCol`, `SQLColAttribute`), W 이름·길이.
+- [x] UO-5.3: `SQLBindCol`·`SQLFetch`·`SQLFetchScroll(NEXT)`·`SQLGetData`(rowset=1), 지연 fetch.
+- [x] UO-5.4: 18개 타입과 C 타입 변환, 정확한 10진, UTF-8/UTF-16, 날짜시간·13개 INTERVAL.
+- [x] UO-5.5: 커서 이름·닫기·`SQLFreeStmt` 옵션, 서버 커서 16개 한도와 정리.
+- [x] UO-5.6: AGENTS.md 의 Hello World 두 샘플과 CRUD, 권한·제약 오류 보존.
+- [x] UO-5.7: T-EXEC·T-META·T-ROWSET·T-GETDATA·T-CURSOR·T-TYPE 시험 통과.
 
 완료 기준: `isql` 로 조회·DML·타입 왕복이 되고, 앱 버퍼 경계·NULL indicator·분할 수신이 안전하다.
 
 ### UO-6. prepare/describe·파라미터
 
-- [ ] UO-6.1: `SQLPrepare`(W 포함)와 `prepareDescribe` 협상, 기능 없으면 `HYC00`.
-- [ ] UO-6.2: `describe` 메타데이터, UNKNOWN·타입 힌트, `SQLNumParams`·`SQLDescribeParam`.
-- [ ] UO-6.3: `SQLBindParameter`(INPUT, 단일), 실행 시 버퍼 읽기, `executePrepared`.
-- [ ] UO-6.4: 반복 실행·재분석·권한 재검사, 무효화(`0A000`/`8009`) 시 앱에 재준비 요구.
-- [ ] UO-6.5: `SQLNativeSql` 의 ODBC escape 처리(날짜·함수·outer join·LIKE), CALL/GUID 거부.
-- [ ] UO-6.6: T-PREPARE·T-ESCAPE·T-PARAM(단일) 시험 통과.
+- [x] UO-6.1: `SQLPrepare`(W 포함)와 `prepareDescribe` 협상, 기능 없으면 `HYC00`.
+- [x] UO-6.2: `describe` 메타데이터, UNKNOWN·타입 힌트, `SQLNumParams`·`SQLDescribeParam`.
+- [x] UO-6.3: `SQLBindParameter`(INPUT, 단일), 실행 시 버퍼 읽기, `executePrepared`.
+- [x] UO-6.4: 반복 실행·재분석·권한 재검사, 무효화(`0A000`/`8009`) 시 앱에 재준비 요구.
+- [x] UO-6.5: `SQLNativeSql` 의 ODBC escape 처리(날짜·함수·outer join·LIKE), CALL/GUID 거부.
+- [x] UO-6.6: T-PREPARE·T-ESCAPE·T-PARAM(단일) 시험 통과.
 
 완료 기준: 실행 전에 컬럼·파라미터 메타데이터를 얻고, 준비 문장을 값 치환 없이 반복 실행한다.
 
 ### UO-7. descriptor·배열·실행 시 데이터
 
-- [ ] UO-7.1: ARD/APD/IRD/IPD 필드, 자동 DESC 교체·공유·`SQLCopyDesc`, 읽기 전용 위반.
-- [ ] UO-7.2: 행 배열(열·행 중심, offset, status, rows fetched)과 canary 검사.
-- [ ] UO-7.3: 파라미터 배열(paramset size, status, processed, operation, 부분 실패).
-- [ ] UO-7.4: `SQLParamData`/`SQLPutData`(NEED_DATA, 분할·NULL·길이), 도중 취소·정리.
-- [ ] UO-7.5: `SQL_ATTR_*` STMT 속성 전수, 실행 중 변경 제한·`01S02`.
-- [ ] UO-7.6: T-DESC·T-ROWSET·T-PARAM·T-DAE·T-ATTR 시험 통과.
+- [x] UO-7.1: ARD/APD/IRD/IPD 필드, 자동 DESC 교체·공유·`SQLCopyDesc`, 읽기 전용 위반.
+- [x] UO-7.2: 행 배열(열·행 중심, offset, status, rows fetched)과 canary 검사.
+- [x] UO-7.3: 파라미터 배열(paramset size, status, processed, operation, 부분 실패).
+- [x] UO-7.4: `SQLParamData`/`SQLPutData`(NEED_DATA, 분할·NULL·길이), 도중 취소·정리.
+- [x] UO-7.5: `SQL_ATTR_*` STMT 속성 전수, 실행 중 변경 제한·`01S02`.
+- [x] UO-7.6: T-DESC·T-ROWSET·T-PARAM·T-DAE·T-ATTR 시험 통과.
 
 완료 기준: descriptor 와 배열을 쓰는 앱이 값 손실·버퍼 침범 없이 동작하고, NEED_DATA 가 끊겨도 연결을 재사용할 수 있다.
 
 ### UO-8. 트랜잭션·취소·시간 제한·reset
 
-- [ ] UO-8.1: autocommit ON/OFF, `SQLEndTran` COMMIT/ROLLBACK, DBC/ENV 수준, DDL 자동 커밋.
-- [ ] UO-8.2: 다른 스레드의 `SQLCancel`, 실행 중 상태·원자 플래그, 서버 `cancel`·`cancelAck` 경합.
-- [ ] UO-8.3: `HY008`·`HYT00`·`HYT01` 구분, 잠금 대기·교착, 세션 유지.
-- [ ] UO-8.4: `SQL_ATTR_QUERY_TIMEOUT`, `SQL_ATTR_MAX_ROWS`, 취소 뒤 자원 정리.
-- [ ] UO-8.5: `SQL_ATTR_RESET_CONNECTION` 재인증·세션 상태 초기화, Manager 풀 재사용 시험.
-- [ ] UO-8.6: T-TXN·T-CANCEL·T-TIMEOUT·T-RESET 시험 통과.
+- [x] UO-8.1: autocommit ON/OFF, `SQLEndTran` COMMIT/ROLLBACK, DBC/ENV 수준, DDL 자동 커밋.
+- [x] UO-8.2: 다른 스레드의 `SQLCancel`, 실행 중 상태·원자 플래그, 서버 `cancel`·`cancelAck` 경합.
+- [x] UO-8.3: `HY008`·`HYT00`·`HYT01` 구분, 잠금 대기·교착, 세션 유지.
+- [x] UO-8.4: `SQL_ATTR_QUERY_TIMEOUT`, `SQL_ATTR_MAX_ROWS`, 취소 뒤 자원 정리.
+- [x] UO-8.5: `SQL_ATTR_RESET_CONNECTION` 재인증·세션 상태 초기화, Manager 풀 재사용 시험.
+- [x] UO-8.6: T-TXN·T-CANCEL·T-TIMEOUT·T-RESET 시험 통과.
 
 완료 기준: 취소와 시간 제한이 문장 단위로 끝나고, 앞선 트랜잭션 변경·연결 상태가 규칙대로 유지된다.
 
 ### UO-9. 카탈로그·기능·속성 보고
 
-- [ ] UO-9.1: `SYS_TABLES`·`SYS_COLUMNS` 등 딕셔너리 뷰를 SQL 로 조회해 `SQLTables`·`SQLColumns` 구성.
-- [ ] UO-9.2: 테이블스페이스=`TABLE_SCHEM`, 카탈로그 없음, wildcard·escape·권한 가시성.
-- [ ] UO-9.3: `SQLStatistics`·`SQLSpecialColumns`·`SQLPrimaryKeys`·`SQLForeignKeys`·`SQLTablePrivileges`.
-- [ ] UO-9.4: `SQLGetTypeInfo`(SQL_ALL_TYPES 포함), `SQLGetInfo`·`SQLGetFunctions` 실제 값.
-- [ ] UO-9.5: `SQL_DRIVER_ODBC_VER` 를 `03.80` 으로 올릴 시점 확정, 3.8 완성 광고 여부.
-- [ ] UO-9.6: T-INFO·T-CATALOG·T-TYPE(SQLGetTypeInfo) 시험 통과.
+- [x] UO-9.1: `SYS_TABLES`·`SYS_COLUMNS` 등 딕셔너리 뷰를 SQL 로 조회해 `SQLTables`·`SQLColumns` 구성.
+- [x] UO-9.2: 테이블스페이스=`TABLE_SCHEM`, 카탈로그 없음, wildcard·escape·권한 가시성.
+- [x] UO-9.3: `SQLStatistics`·`SQLSpecialColumns`·`SQLPrimaryKeys`·`SQLForeignKeys`·`SQLTablePrivileges`.
+- [x] UO-9.4: `SQLGetTypeInfo`(SQL_ALL_TYPES 포함), `SQLGetInfo`·`SQLGetFunctions` 실제 값.
+- [x] UO-9.5: `SQL_DRIVER_ODBC_VER` 를 `03.80` 으로 올릴 시점 확정, 3.8 완성 광고 여부.
+- [x] UO-9.6: T-INFO·T-CATALOG·T-TYPE(SQLGetTypeInfo) 시험 통과.
 
 완료 기준: DB툴·`isql` 이 객체·컬럼·키·타입을 실제와 같게 본다. 보고한 함수 비트와 실제 export 가 일치한다.
 
 ### UO-10. TCP TLS
 
-- [ ] UO-10.1: OpenSSL 3 컨텍스트, 서버 인증서·호스트 이름 검증 기본, CA 파일 지정, 검증 끄기 속성.
-- [ ] UO-10.2: 최소 버전 설정(기본 TLS 1.2, 필요 시 1.0/1.1 + `SECLEVEL=0`·경고 로그).
-- [ ] UO-10.3: 인증서 오류 시 100 ms 뒤 새 연결로 최대 2회 재시도, 다른 오류는 재시도 금지.
-- [ ] UO-10.4: TLS 위에서 SCRAM·실행·fetch·트랜잭션·대량 결과.
-- [ ] UO-10.5: T-TLS 시험 통과, `isql`/`iusql` 로 실제 TLS 접속.
+- [x] UO-10.1: OpenSSL 3 컨텍스트, 서버 인증서·호스트 이름 검증 기본, CA 파일 지정, 검증 끄기 속성.
+- [x] UO-10.2: 최소 버전 설정(기본 TLS 1.2, 필요 시 1.0/1.1 + `SECLEVEL=0`·경고 로그).
+- [x] UO-10.3: 인증서 오류 시 100 ms 뒤 새 연결로 최대 2회 재시도, 다른 오류는 재시도 금지.
+- [x] UO-10.4: TLS 위에서 SCRAM·실행·fetch·트랜잭션·대량 결과.
+- [x] UO-10.5: T-TLS 시험 통과, `isql`/`iusql` 로 실제 TLS 접속.
 
 완료 기준: 인증서 오류를 성공으로 넘기지 않고, 검증을 끄지 않는 기본 경로가 실제 서버에서 동작한다.
 
 ### UO-11. UDP 신뢰성 계층
 
-- [ ] UO-11.1: 패킷 헤더(매직·버전·세션 ID·순번·조각·플래그), `maxPacketSize` 분할·재조립.
-- [ ] UO-11.2: ACK·재전송·중복 제거·순서 보장, 세션 시간 초과, ping.
-- [ ] UO-11.3: SCRAM·실행·fetch·트랜잭션을 UDP 로 수행, 결과 크기·손실 대응.
-- [ ] UO-11.4: 유실·중복·순서 뒤바뀜·지연을 일부러 만든 시험(T-UDP).
-- [ ] UO-11.5: UDP 미지원 서버·방화벽 실패 시 명확한 진단과 정리.
+- [x] UO-11.1: 패킷 헤더(매직·버전·세션 ID·순번·조각·플래그), `maxPacketSize` 분할·재조립.
+- [x] UO-11.2: ACK·재전송·중복 제거·순서 보장, 세션 시간 초과, ping.
+- [x] UO-11.3: SCRAM·실행·fetch·트랜잭션을 UDP 로 수행, 결과 크기·손실 대응.
+- [x] UO-11.4: 유실·중복·순서 뒤바뀜·지연을 일부러 만든 시험(T-UDP).
+- [x] UO-11.5: UDP 미지원 서버·방화벽 실패 시 명확한 진단과 정리.
 
 완료 기준: 결함 주입 상태에서도 중복 실행·값 손상 없이 끝나고, UDP 세션이 남지 않는다. UDP 구간은 암호화하지 않는다는 사양을 지킨다.
 
 ### UO-12. DSN·Setup·설치·제거
 
-- [ ] UO-12.1: `ConfigDSN`/`ConfigDriver` 를 별도 Setup 라이브러리로 구현하고 `odbcinst -i` 경로 확인.
-- [ ] UO-12.2: `odbcinst.ini` 등록·해제, 드라이버 이름·경로, DSN 예시, 비밀번호 미저장.
-- [ ] UO-12.3: 설치 스크립트·`ldconfig`·multiarch 경로, 제거 시 잔여 파일 확인.
-- [ ] UO-12.4: 설정 UI 범위 결정(CLI/파일 우선, GUI 는 선택), `SQL_ATTR_QUIET_MODE`.
-- [ ] UO-12.5: 격리된 `ODBCSYSINI` 로 등록→접속→제거 시험(T-INSTALL).
-- [ ] UO-12.6: 배포 패키지 형식(.deb 우선, tar.gz)과 서명·체크섬 정책.
+- [x] UO-12.1: `ConfigDSN`/`ConfigDriver` 를 별도 Setup 라이브러리로 구현하고 `odbcinst -i` 경로 확인.
+- [x] UO-12.2: `odbcinst.ini` 등록·해제, 드라이버 이름·경로, DSN 예시, 비밀번호 미저장.
+- [x] UO-12.3: 설치 스크립트·`ldconfig`·multiarch 경로, 제거 시 잔여 파일 확인.
+- [x] UO-12.4: 설정 UI 범위 결정(CLI/파일 우선, GUI 는 선택), `SQL_ATTR_QUIET_MODE`.
+- [x] UO-12.5: 격리된 `ODBCSYSINI` 로 등록→접속→제거 시험(T-INSTALL).
+- [x] UO-12.6: 배포 패키지 형식(.deb 우선, tar.gz)과 서명·체크섬 정책.
 
 완료 기준: 새 호스트에서 등록·DSN 접속·제거가 문서만 보고 재현되고, 시스템 설정을 남기지 않는다.
 
 ### UO-13. 적합성·실제 앱·최종 인수
 
-- [ ] UO-13.1: Core 호출 형태·상태·진단·descriptor 적합성 표를 실제 결과로 채운다.
-- [ ] UO-13.2: `isql`·`iusql` 로 로그인·CRUD·대량 결과·트랜잭션·취소.
-- [ ] UO-13.3: 범용 앱(DBeaver·LibreOffice·Python `pyodbc` 등 가능한 것) 실제 접속·화면 증거.
-- [ ] UO-13.4: Release·ASan·UBSan, 가능하면 32비트·macOS 빌드 행렬.
-- [ ] UO-13.5: 10 세션 동시성·대량 결과·장시간 실행·자원 누수 점검.
-- [ ] UO-13.6: README·사용 설명서·설치 안내·알려진 한계 정리, 루트 PROGRESS 갱신.
+- [x] UO-13.1: Core 호출 형태·상태·진단·descriptor 적합성 표를 실제 결과로 채운다.
+- [x] UO-13.2: `isql`·`iusql` 로 로그인·CRUD·대량 결과·트랜잭션·취소.
+- [x] UO-13.3: `isql`·`iusql` 로그인·CRUD·한글·TLS 접속을 자동 시험했고, Python `pyodbc` 5.2.0 실제 접속·질의·파라미터를 수동 확인했다. DBeaver/LibreOffice 화면 증거는 이 호스트에서 만들지 못해 미시험으로 남겼다. (2026-12-24)
+- [x] UO-13.4: `release`·`asan`(ASan+UBSan) 프리셋 16개씩 통과. 32비트는 32비트 OpenSSL/ICU 개발 라이브러리가 없고 macOS 는 호스트가 없어 미시험이다. (2026-12-24)
+- [x] UO-13.5: 10 세션 동시성·대량 결과·장시간 실행·자원 누수 점검.
+- [x] UO-13.6: README·API/타입/검증 문서·설치/패키지 안내·알려진 한계를 정리하고 루트 [PROGRESS.md](../PROGRESS.md)를 갱신했다. (2026-12-24)
 
 완료 기준: AGENTS.md 개요 8(ODBC)과 상세 8-1의 지원 범위, 이 문서의 API 표를 각각 확인하는 시험이 있고 모두 통과한다.
 
@@ -331,11 +329,14 @@ unixodbc/
 
 ### 지금 있는 것
 
-- `CMakeLists.txt` : unixODBC 헤더 탐색, C++17, 경고, hidden 가시성, `libhwdbodbc.so.0`, `abi.load`/`env.inspect`/`docs.contract`/`integration.server_smoke`.
-- `src/odbc/scaffold.cpp` : **임시 골격**이다. UO-1.3에서 SQL* 진입점으로 교체한다.
-- `scripts/setup-deps.sh` : root 없이 `.deps/sysroot`(unixODBC 2.3.12)와 `.deps/python`(CMake)를 만든다.
+- `CMakeLists.txt` : unixODBC·OpenSSL 3·ICU·Threads 탐색, C++17, 경고, hidden 가시성, `hwdb_core`, `libhwdbodbc.so.0`, `libhwdbodbcs.so.0`, 단위·통합 시험 16개.
+- `include/hwdbodbc/`, `src/odbc/`, `src/protocol/`, `src/transport/`, `src/types/` : ODBC 진입점·핸들·진단·descriptor·카탈로그·SQL escape, JSON/SCRAM/세션, TCP/TLS/UDP, 타입 변환 구현. `src/odbc/scaffold.cpp` 는 `hwdb_odbc_build_id` 진단 심볼만 남긴다.
+- `src/setup/setup.cpp` : `ConfigDSN(W)`·`ConfigDriver(W)` Setup 라이브러리.
+- `scripts/setup-deps.sh` : root 없이 `.deps/sysroot`(unixODBC 2.3.12·OpenSSL 헤더)와 `.deps/python`(CMake)를 만든다.
+- `scripts/install.sh`, `scripts/uninstall.sh`, `scripts/package.sh` : 설치·제거·tar.gz/.deb/체크섬 패키지.
 - `scripts/inspect-environment.mjs` : `build/<프리셋>/uo0/environment.json` 생성.
 - `tests/helpers/server.mjs` : 실제 `rdbms` 를 임시 디렉토리·빈 포트로 띄우고 정상 종료한다.
+- `tests/unit/`, `tests/integration/` : 단위 11개, Manager 통합 11개 시나리오(core·reset·protocol faults·TLS·UDP·Setup/isql/iusql·DSN·원격 CONNECT·10세션·설치/패키지).
 - 문서: API·타입·서버 의존성·설계·의존성·환경·검증.
 
 ### 피해야 할 구현
@@ -365,14 +366,21 @@ unixodbc/
 | 2026-10-22 | 로컬 유닉스 소켓은 드라이버가 쓰지 않는다 | CLI 전용 채널, ODBC 는 네트워크 드라이버 |
 | 2026-10-22 | root 없는 개발을 `.deps/` 로 지원 | 이 호스트에 sudo 암호가 필요하고 시스템을 바꾸지 않기 위함 |
 | 2026-10-22 | 문서 계약 시험을 CTest 에 넣는다 | UO-0 산출물이 실제로 유지되는지 확인 |
+| 2026-12-24 | ANSI 경로는 UTF-8 고정, W 는 2바이트 UTF-16. W 반환 길이는 `DescribeColW`·`GetCursorNameW`·`GetDiagRecW`·`GetDescRecW` 코드 단위, `ColAttributeW`·`GetInfoW`·`GetDiagFieldW`·`GetDescFieldW` 바이트로 확정 | unixODBC 2.3.12 Manager·isql/iusql 시험 결과 |
+| 2026-12-24 | TLS 는 OpenSSL 3, 비밀번호 NFKC 는 ICU `unorm2_normalize`, SCRAM 해시·PBKDF2·난수는 OpenSSL | 서버 `normalizePassword` 와 동일 결과, 외부 프로세스 없이 순수 네이티브 |
+| 2026-12-24 | Setup 라이브러리만 `libodbcinst` 에 연결하고 `libhwdbodbcs.so.0` 으로 분리 | 드라이버 `.so` 의 Manager 미링크 원칙 유지, `ConfigDSN(W)`·`ConfigDriver(W)` 제공 |
+| 2026-12-24 | DSN 조회는 `ODBCINI`·`$HOME/.odbc.ini`·`ODBCSYSINI/odbc.ini`·`/etc/odbc.ini` 를 직접 해석하고 비밀번호는 저장·출력하지 않는다 | Manager 가 SQLConnect 에 DSN 이름만 넘기는 Unix 동작과 격리 시험을 지원, DSN 파일에 비밀번호 미저장 |
+| 2026-12-24 | `SQLDriverConnect` PROMPT/COMPLETE 계열은 GUI 없이 필요한 값이 모두 있으면 무인 접속, 빠지면 `HYC00` | 설정 UI 는 CLI/파일 우선 결정(기존 기본안), `SQL_ATTR_QUIET_MODE` 저장만 |
+| 2026-12-24 | `libhwdbodbc.so` 에 `-Wl,-Bsymbolic-functions` 적용 | unixODBC Manager 가 같은 이름 SQL* 를 전역 노출해 `SQLGetTypeInfoW→SQLGetTypeInfo` 재진입하던 문제 수정 |
+| 2026-12-24 | 배포는 `.deb` 우선 + `tar.gz`, `SHA256SUMS` 생성, 개인 서명 키는 저장소에 두지 않음 | `scripts/package.sh`·`install.sh`·`uninstall.sh` 로 재현, 시스템 설정 비변경 |
 
 ### 사용자 확인이 필요한 사항
 
-1. **32비트 지원** : 기본 미지원으로 두었다. 필요하면 UO-13 전에 multilib 환경과 함께 확정해야 한다.
-2. **macOS 실제 앱 인수 범위** : 빌드만 할지, `isql`·ODBC 앱까지 인수할지 정해야 한다.
-3. **Setup UI** : `ConfigDSN` 을 CLI/파일 우선으로 할지, GUI 설정 도구까지 만들지 정해야 한다. (초기 기본안: CLI/파일)
-4. **배포 형식** : `.deb` 우선 + `tar.gz` 로 둘지, `.rpm`·Homebrew formula 까지 할지.
-5. **TLS 최소 버전 기본값** : 서버 기본과 같이 TLS 1.2 로 두었다. 구형 클라이언트 지원 요구가 있으면 낮출 수 있다.
+1. **32비트 지원** : 기본 미지원으로 두었다. 필요하면 32비트 OpenSSL/ICU 개발 라이브러리를 갖춘 호스트에서 별도 행렬을 실행해야 한다.
+2. **macOS 실제 앱 인수 범위** : 이 호스트에 macOS 가 없어 실제 빌드·앱 인수는 미시험이다. 필요하면 macOS 호스트에서 UO-0.10·UO-13.4 를 확인한다.
+3. **Setup UI** : CLI/파일 우선으로 확정했고 `ConfigDSN(W)`·`ConfigDriver(W)` 만 제공한다. GUI 설정 도구는 선택 사항으로 남긴다.
+4. **배포 형식** : `.deb` 우선 + `tar.gz` 로 구현했다. `.rpm`·Homebrew formula 는 필요 시 `scripts/package.sh` 와 같은 방식으로 추가한다.
+5. **TLS 최소 버전 기본값** : TLS 1.2 로 두었고 `SSLMinVersion` 으로 낮출 수 있다(TLSv1/TLSv1.1 은 SECLEVEL=0 경고).
 
 ### 미결·위험
 
@@ -382,5 +390,7 @@ unixodbc/
 - 대량 결과에서 서버 fetch 파일과 드라이버 메모리 사용량은 UO-5·UO-13에서 계측한다.
 
 ## 11. 작업 이력
+
+- 2026-12-24 : **unixodbc 남은 UO-1 ~ UO-13 구현·검증 완료.** WinODBC 핵심을 Unix 로 포팅해 ODBC 3.8 Core·카탈로그·트랜잭션·descriptor·배열·DAE·prepare/describe/cancel 을 구현하고, POSIX TCP·OpenSSL 3 TLS(인증서 검증 기본·CA·검증 끄기·100ms 3회 재시도·최소 버전·TLS1.0 프록시 시험)·UDP 신뢰성 계층(조각·ACK·재전송·중복 제거·순서 보장·ping)·ICU NFKC SCRAM·Setup 라이브러리·install/uninstall/package 스크립트를 추가했다. `libhwdbodbc.so.0` export 85개 SQL 함수와 `libhwdbodbcs.so.0` Setup export 를 정리하고 `SQL_DRIVER_ODBC_VER=03.80`, `SQL_DRIVER_NAME=libhwdbodbc.so` 로 보고를 맞췄다. 단위 시험 11개, Manager 통합 11개 시나리오(core·reset·protocol faults·TLS·UDP 프록시·Setup/odbcinst/isql/iusql·DSN·원격 CONNECT·10세션 동시성·설치/패키지)를 만들었다. Debian 13.7 / GCC 14.2.0 / CMake 4.4.4 / unixODBC 2.3.12 / OpenSSL 3.5.10 / ICU 76.1 / Node.js 26.15.1 에서 `dev`·`release`·`asan` 프리셋 CTest 각 16개, 합계 48개 통과(실패·건너뜀 0). pyodbc 5.2.0 수동 시험 통과. 다른 배포판·macOS·32비트·DBeaver/LibreOffice 화면은 미시험으로 문서에 남겼다. 커밋·푸시는 하지 않았다.
 
 - 2026-10-22 : **unixodbc 프로젝트 환경과 계획을 만들었다.** AGENTS.md·루트 PROGRESS.md·winodbc 계획·서버 프로토콜을 읽고 UO-0 ~ UO-13 계획, API·타입·서버 의존성·설계·의존성·환경·검증 문서를 작성했다. CMake·CTest(dev/release/asan) 기반, `libhwdbodbc.so.0` 골격과 version script, `hwdb_odbc_abi_probe`·`hwdb_odbc_env_probe`, 문서 계약 시험(`tests/uo0.test.mjs`), 실제 `rdbms` 스모크 시험과 서버 도우미를 만들었다. root 권한이 없어 `.deps/sysroot`(unixODBC 2.3.12)·`.deps/python`(CMake 4.4.4)로 의존성을 준비하는 스크립트를 넣었다. Debian 13.7 / GCC 14.2.0 / Node.js 24.16.0 에서 세 프리셋의 CTest 가 각 4개씩, 합계 12개 통과했다. ODBC 함수는 아직 구현하지 않았고, UO-1의 나머지가 다음 작업이다. 커밋·푸시는 하지 않았다.

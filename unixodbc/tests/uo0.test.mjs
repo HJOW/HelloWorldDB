@@ -171,7 +171,7 @@ test('07 계획 문서에 UO-0 ~ UO-13 단계와 작업 체크리스트가 있�
   assert.match(progress, /- \[x\]/);
   assert.match(progress, /- \[ \]/);
   assert.match(progress, /2026-10-22/);
-  assert.match(progress, /아직 ODBC 함수/);
+  assert.match(progress, /UO-13/);
 });
 
 test('08 모든 시험 ID가 검증 기록에 정의되고 중복이 없다', () => {
@@ -205,9 +205,15 @@ test('09 Unix 빌드·시험 기반이 갖추어졌고 호스트 경로를 코�
   assert.match(read('.gitignore'), /^\/\.deps\/$/m);
 });
 
-test('10 드라이버가 아직 골격임을 문서가 숨기지 않는다', () => {
-  assert.match(readme, /아직 ODBC 함수/);
-  assert.match(readme, /골격/);
+test('10 구현된 드라이버와 시험·설치 기반이 문서와 일치한다', () => {
+  assert.match(readme, /ODBC 3\.8 Core/);
+  assert.match(readme, /libhwdbodbc\.so\.0/);
+  assert.match(readme, /libhwdbodbcs\.so\.0/);
   assert.match(progress, /UO-0/);
-  assert.ok(existsSync(path.join(project, 'src/odbc/scaffold.cpp')));
+  for (const file of [
+    'src/odbc/exports.cpp', 'src/odbc/connect_exports.cpp', 'src/odbc/catalog_exports.cpp',
+    'src/transport/tcp.cpp', 'src/transport/tls.cpp', 'src/transport/udp.cpp',
+    'src/setup/setup.cpp', 'scripts/install.sh', 'scripts/uninstall.sh', 'scripts/package.sh',
+    'tests/integration/odbc.test.mjs', 'odbcinst.ini.example', 'odbc.ini.example',
+  ]) assert.ok(existsSync(path.join(project, file)), `${file} 없음`);
 });

@@ -1,0 +1,16 @@
+; unixODBC 사용자 DSN 예시이다. 비밀번호(PWD)는 기본 저장하지 않는다.
+; 접속할 때 사용자명과 비밀번호를 인자나 입력으로 넘긴다.
+; TLS 는 SSL=true 와 SSLCA=<CA PEM 경로> 로 켠다. 검증을 끄려면 SSLVERIFY=false 를 쓴다.
+; UDP 는 Transport=UDP 로 켠다. SSL 은 TCP 에만 적용된다.
+[HelloWorldDB]
+Driver=HelloWorldDB ODBC Driver
+Server=127.0.0.1
+Port=7410
+UID=SYSTEM
+Tablespace=SYSTEM
+; TimeZone=Asia/Seoul
+; Transport=TCP
+; SSL=true
+; SSLCA=/path/to/ca.pem
+; SSLMinVersion=TLSv1.2
+; FetchSize=500

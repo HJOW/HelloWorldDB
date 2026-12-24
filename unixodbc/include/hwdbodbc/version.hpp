@@ -10,7 +10,7 @@
  * 지금은 UO-0/UO-1 의 빌드 기반만 있으므로 골격임을 문자열에 밝힌다.
  * SQL* 진입점을 붙이는 UO-2 에서 "(scaffold)" 를 뗀다.
  */
-#define HWDB_ODBC_BUILD_ID "HelloWorldDB unixODBC driver " HWDB_ODBC_VERSION_STRING " (scaffold)"
+#define HWDB_ODBC_BUILD_ID "HelloWorldDB unixODBC driver " HWDB_ODBC_VERSION_STRING ""
 
 /**
  * unixODBC Manager 가 dlsym 으로 찾을 수 있게 기본 가시성을 되돌린다.

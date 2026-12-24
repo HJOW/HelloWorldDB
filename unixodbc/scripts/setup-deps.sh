@@ -28,7 +28,9 @@ command -v dpkg-deb >/dev/null 2>&1 || fail "dpkg-deb 가 없다. Debian/Ubuntu 
 
 have_system_deps() {
     command -v cmake >/dev/null 2>&1 &&
-        { [[ -f /usr/include/sql.h ]] || pkg-config --exists odbc 2>/dev/null; }
+        { [[ -f /usr/include/sql.h ]] || pkg-config --exists odbc 2>/dev/null; } &&
+        [[ -f /usr/include/openssl/ssl.h ]] &&
+        [[ -f /usr/include/unicode/unorm2.h ]]
 }
 
 if have_system_deps; then
@@ -47,9 +49,9 @@ if can_root_install; then
     else
         SUDO=(sudo -n)
     fi
-    log "시스템 패키지를 설치한다. (cmake unixodbc unixodbc-dev odbcinst libssl-dev)"
+    log "시스템 패키지를 설치한다. (cmake unixodbc unixodbc-dev odbcinst libssl-dev libicu-dev)"
     "${SUDO[@]}" apt-get install -y --no-install-recommends \
-        cmake unixodbc unixodbc-dev odbcinst libssl-dev
+        cmake unixodbc unixodbc-dev odbcinst libssl-dev libicu-dev
     log "시스템 설치를 마쳤다. scripts/build-and-test.sh 를 실행하십시오."
     exit 0
 fi
@@ -62,16 +64,22 @@ TRIPLE="$(gcc -dumpmachine)"
 mkdir -p "${DEPS}/debs" "${DEPS}/sysroot" "${DEPS}/wheels" "${DEPS}/python"
 cd "${DEPS}/debs"
 need_download=0
-for package in unixodbc unixodbc-common unixodbc-dev odbcinst libodbc2 libodbccr2 libodbcinst2; do
+for package in unixodbc unixodbc-common unixodbc-dev odbcinst libodbc2 libodbccr2 libodbcinst2 libssl-dev libicu-dev; do
     compgen -G "${package}_*.deb" >/dev/null || need_download=1
 done
 if [[ "${need_download}" -eq 1 ]]; then
     log "unixODBC 패키지를 내려받는다."
     apt-get download unixodbc unixodbc-common unixodbc-dev odbcinst \
-        libodbc2 libodbccr2 libodbcinst2
+        libodbc2 libodbccr2 libodbcinst2 libssl-dev libicu-dev
 fi
 for archive in ./*.deb; do
     dpkg-deb -x "${archive}" "${DEPS}/sysroot"
+done
+# libssl-dev 의 .so 심볼릭 링크는 런타임 패키지의 .so.3 을 가리키므로 시스템에 있으면 연결한다.
+for library in libssl libcrypto; do
+    if [[ -e "/usr/lib/${TRIPLE}/${library}.so.3" && ! -e "${DEPS}/sysroot/usr/lib/${TRIPLE}/${library}.so.3" ]]; then
+        ln -sfn "/usr/lib/${TRIPLE}/${library}.so.3" "${DEPS}/sysroot/usr/lib/${TRIPLE}/${library}.so.3"
+    fi
 done
 
 if [[ ! -x "${DEPS}/python/cmake/data/bin/cmake" ]]; then

@@ -1,0 +1,9 @@
+{
+  global:
+    ConfigDSN;
+    ConfigDSNW;
+    ConfigDriver;
+    ConfigDriverW;
+  local:
+    *;
+};

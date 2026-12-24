@@ -62,6 +62,14 @@
 - 앱 버퍼 부족을 이유로 DB 에 잘린 값을 입력하지 않는다. 입력 길이 초과는 `22001` 이다.
 - 출력 파라미터·bookmark·제품 고유 C 타입은 초기 제외이다.
 
+## 4-1. 구현 확정 (2026-12-24)
+
+- `SQL_C_CHAR` ANSI 입력·출력은 UTF-8 바이트열이다. `SQL_C_WCHAR` 는 2바이트 UTF-16 코드 단위이고 `BufferLength`/indicator 는 바이트 수이다.
+- `SQLGetData` 부분 수신은 rowset=1 에서 unbound 컬럼을 증가하는 순서로만 허용하며, 각 호출의 indicator 는 남은 바이트 수(또는 W 코드 바이트)이다. 마지막 호출은 `SQL_SUCCESS`, 버퍼 부족은 `01004` 이다.
+- `SQL_NUMERIC_STRUCT` 기본 precision 은 38, scale 은 0 이며 소수 손실은 `01S07`, 정수부 손실은 `22003` 이다. NUMERIC 입력·출력은 `double` 을 거치지 않는다.
+- TIMESTAMP fraction 은 서버 6자리 소수를 나노초로 바꾼다(μs×1000). WITH TIME ZONE 은 문자열(`SQL_WVARCHAR`)로 원래 오프셋을 보존한다. INTERVAL 13개는 `SQL_INTERVAL_*`/`SQL_C_INTERVAL_*` 구조체로 왕복한다.
+- 구현·시험은 `tests/unit/conversion_test.cpp`, `parameters_test.cpp`, `tests/integration/query_cases.cpp`, `prepare_cases.cpp`, `data_cases.cpp`, `descriptor_cases.cpp` 에 있다.
+
 ## 5. 왕복 시험 기준
 
 - T-TYPE 은 타입별 최소·최대·한 칸 초과, NULL·빈 값, 고정 길이 공백, 38자리 DECIMAL, 소수 초 0~6, timezone offset, 13개 INTERVAL 을 실제 서버와 왕복한다.

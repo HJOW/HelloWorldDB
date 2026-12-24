@@ -1,5 +1,24 @@
 # 개발 환경과 목표
 
+## 2026-12-24 vm-debian-codex 확인 (구현·검증 작업)
+
+| 항목 | 확인 결과 | 경로·비고 |
+|---|---|---|
+| 호스트명 | `vm-debian-codex` | `hostname()` 결과 |
+| OS | Debian GNU/Linux 13 (trixie) 13.7, x86_64 | 커널 6.12.122+deb13-amd64 |
+| GCC/G++ | 14.2.0 (Debian 14.2.0-19) | `/usr/bin/g++` |
+| CMake/CTest | 4.4.4 | `.deps/python/cmake/data/bin/cmake` |
+| unixODBC | 2.3.12 | `.deps/sysroot/usr/include`, `lib/x86_64-linux-gnu` |
+| OpenSSL | 3.5.10 (`libssl3t64`, 개발 헤더는 `.deps/sysroot` 의 `libssl-dev`) | `openssl version` 및 `build/dev/uo0/environment.json` |
+| ICU | 76.1 (`libicu-dev` 시스템 설치) | `unicode/unorm2.h`, `libicuuc.so.76` |
+| Node.js | 26.15.1 | `/usr/bin/node` (시험 실행기) |
+| `rdbms` 빌드 | `dist/src/cli/main.js` 존재 | 통합 시험 도우미가 사용 |
+
+- `libssl-dev` 는 root 없이 `.deps/debs` 에 내려받아 `.deps/sysroot` 에 풀었다. 시스템 `libssl.so.3`/`libcrypto.so.3` 에 심볼릭 링크하고, OpenSSL 개발 헤더는 `CMAKE_PREFIX_PATH` 로 찾는다.
+- `dev`·`release`·`asan` 프리셋에서 CTest 16개(단위 11, ABI, 환경, 문서 계약, 실제 서버 스모크, 통합)가 각각 통과했다(실패·건너뜀 0). `asan` 은 AddressSanitizer·UBSan 을 켠다.
+- 32비트 개발 라이브러리(OpenSSL/ICU)와 macOS·다른 배포판 호스트는 이 환경에 없어 실행하지 않았다.
+- Python `pyodbc` 5.2.0 은 시스템에 설치되어 있지 않아 `apt-get download python3-pyodbc` 로 받은 바이너리를 임시 `PYTHONPATH` 로 사용해 수동 접속·질의·파라미터 왕복을 확인했다. 저장소 시험에는 넣지 않았다.
+
 ## 2026-10-22 vm-debian-codex 확인
 
 이 프로젝트의 첫 환경 확인이다. **이 기록은 이 호스트에만 해당한다.**

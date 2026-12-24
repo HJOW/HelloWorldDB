@@ -26,7 +26,7 @@ unixodbc/
   src/protocol/               # JSON, 프레임, SCRAM, 세션, 요청 ID, 커서
   src/transport/              # TCP, TLS(OpenSSL), UDP 신뢰성
   src/types/                  # SQL/C 타입 변환, UTF-8·UTF-16, 정확한 10진
-  src/setup/                  # ConfigDSN (Setup 라이브러리, UO-12)
+  src/setup/                  # ConfigDSN/ConfigDriver (Setup 라이브러리, UO-12)
   tests/unit/                 # 네트워크 없는 시험
   tests/integration/          # 실제 rdbms·결함 주입·Manager 경유
   tests/helpers/              # 임시 서버, 격리 odbcinst, 정리
@@ -42,7 +42,9 @@ unixodbc/
 - `libhwdbodbc.so` 는 unixODBC Manager 에 링크하지 않는다. `-fvisibility=hidden` 과 version script 로 SQL* 심볼만 내보낸다.
   macOS 는 `-exported_symbols_list` 를 쓴다. SONAME 은 `libhwdbodbc.so.0`.
 - OpenSSL 3 로 TLS 를 구현한다. (UO-10) TLS 1.0/1.1 이 필요한 구버전 클라이언트는 `SSL_CTX_set_security_level(0)` 과 최소 버전 설정으로만 허용하고 로그에 경고를 남긴다.
-- JSON 은 MIT 라이선스의 단일 헤더 라이브러리(nlohmann/json 3.12.0)를 `third_party/` 에 고정한다. (UO-3 에서 도입, 출처·해시 기록)
+- JSON 은 MIT 라이선스의 단일 헤더 라이브러리(nlohmann/json 3.12.0)를 `third_party/` 에 고정했다. 출처·해시는 `third_party/nlohmann/SOURCE.md` 에 있다.
+- Setup 라이브러리 `libhwdbodbcs.so.0` 은 별도이며 `ConfigDSN/ConfigDSNW/ConfigDriver/ConfigDriverW` 만 내보낸다. 이 라이브러리만 `libodbcinst` 에 연결한다.
+- 배포 스크립트: `scripts/install.sh`, `scripts/uninstall.sh`, `scripts/package.sh` 가 multiarch 경로·예시·체크섬·tar.gz/.deb 를 담당한다.
 - 배포물은 `libhwdbodbc.so`, 선택적 Setup 라이브러리, `odbcinst.ini` 예시, 사용 설명서이다. 배포판 패키징은 UO-12 에서 정한다.
 - 설치 기본 위치는 `${prefix}/lib/<multiarch>/odbc/` 이고, unixODBC 등록은 `odbcinst -i` 또는 `odbcinst.ini` 편집으로 한다.
 

@@ -6,6 +6,7 @@
 ## 현재 상태
 
 - 최종 갱신 : 2026-12-24
+- **2026-12-24 : `unixodbc` UO-1 ~ UO-13 구현·검증 완료.** ODBC 3.8 Core·카탈로그·트랜잭션·descriptor·배열·DAE·prepare/describe/cancel, POSIX TCP·OpenSSL 3 TLS·UDP 신뢰성 계층, ICU NFKC SCRAM, Setup 라이브러리(`ConfigDSN/ConfigDriver`), install/uninstall/package 스크립트를 구현했다. Debian 13.7 / GCC 14.2.0 / CMake 4.4.4 / unixODBC 2.3.12 / OpenSSL 3.5.10 / ICU 76.1 / Node.js 26.15.1 에서 `dev`·`release`·`asan` CTest 각 16개, 합계 48개 통과(실패·건너뜀 0). `isql`·`iusql`·pyodbc 5.2.0 실제 접속 확인. 다른 배포판·macOS·32비트·DBeaver/LibreOffice 화면은 환경상 미시험으로 문서에 남겼다(UO-0.10 미체크). 상세는 [unixodbc/PROGRESS.md](unixodbc/PROGRESS.md). 커밋·푸시는 하지 않았다.
 - **2026-12-24 : `gui` 보류 해제, 15-1 구현.** 자바 8 빌드와 실행 JAR, 설정·로그, 작업 실행 계층, Swing 주 화면 뼈대를 만들었다. 이어서 기본 룩앤필 Nimbus 와 설정 창, SyntaxPane 을 쓴 SQL 구문 강조·줄번호를 넣었다. 같은 JAR 이 자바 8·17·25 에서 150개 시험을 통과했다(Windows). 아직 DB 에 접속하지 않으며 다음은 15-2(DB 어댑터)이다. 실제 한글 입력기 확인이 남았다.
 - **2026-12-24 : `gui` 계획을 자바 8 기반으로 변경.** 사용자 지시로 Electron 계획을 폐기하고 `jdbc8` 을 쓰는 자바 8 데스크톱 프로그램으로 15·16단계를 다시 썼다. UI 도구는 사용자 결정으로 Swing 으로 확정했다. [gui/PROGRESS.md](gui/PROGRESS.md)를 따른다.
 - **2026-10-22 : `unixodbc` 프로젝트 환경 구축·개발 계획 작성.** Debian 13.7에서 unixODBC 2.3.12 헤더·라이브러리를 `.deps/`에 두고 CMake·CTest(dev/release/asan) 기반과 `libhwdbodbc.so.0` 골격, ABI·환경·문서 계약·실제 서버 연기 시험을 만들었다. 세 프리셋 각 4개, 합계 12개 시험이 통과했다(실패·건너뜀 0). ODBC 함수는 아직 구현하지 않았고 UO-1의 나머지가 다음 작업이다. 계획·계약은 [unixodbc/PROGRESS.md](unixodbc/PROGRESS.md)와 `unixodbc/docs/`에 있다. 커밋·푸시는 하지 않았다.
@@ -32,7 +33,7 @@
   구현 범위는 다음과 같다. Hello World 샘플을 포함한 CRUD와 내장 함수, 파라미터, 규칙 기반 인덱스, 트랜잭션(커밋·롤백·세이브포인트, 행 잠금, 교착 감지), 사용자 계정(SCRAM-SHA-256 검증 정보), 권한과 권한 그룹, 문장별 권한 검사, **로컬 전용 채널, TCP(TLS 포함), UDP(신뢰성 계층 포함)** 접속과 접속용 클라이언트 라이브러리(`rdbms/src/client`)에 더해,
   10단계에서 **`hwdb` 명령**을 완성했다 : `hwdb start`(분리된 데몬), `hwdb stop`, `hwdb status`, 그리고 SQL 접속(대화형·스크립트 모드, 로컬 전용 채널·TCP·SSL·UDP, 화면에 보이지 않는 비밀번호 입력, 한글 폭을 맞춘 표 출력, 초기 암호 변경 안내, 종료 때 롤백 안내). 동작은 [rdbms/docs/cli.md](rdbms/docs/cli.md)에 있다.
 - 이번 `rdbms`·`jdbc6` 및 추가 `jdbc8` 서버 확장 연동·자동 검증을 완료했다. 아래 이전 날짜의 구현·검증 내용은 누적 기록이며 최신 결과는 위 두 항목과 프로젝트별 상태표를 따른다.
-- 다음 작업 : 2026-10-22 점검의 취약점 수정은 끝났다(각 프로젝트 PROGRESS.md 의 "2026-10-22 점검 취약점 수정 (완료)"). 그 뒤는 나머지 드라이버의 prepare/describe·cancel 공개 API, `pythonDriver` PY-4(TLS), `unixodbc` UO-1 이후 구현, winodbc WO-11(UDP) 이후 구현과 WO-8.7·WO-7.1 잔여 검증이다. 미결은 위 손실 UDP 간헐 실패 조사다. 각 프로젝트의 PROGRESS.md 와 [통신 규약](rdbms/docs/protocol.md)을 따른다.
+- 다음 작업 : 2026-10-22 점검의 취약점 수정은 끝났다(각 프로젝트 PROGRESS.md 의 "2026-10-22 점검 취약점 수정 (완료)"). `unixodbc` UO-1 ~ UO-13 구현·검증도 완료했다(UO-0.10 다른 배포판·macOS 실제 빌드만 환경상 미시험). 남은 것은 나머지 드라이버의 prepare/describe·cancel 공개 API, `pythonDriver` PY-4(TLS), winodbc WO-11(UDP) 이후 구현과 WO-8.7·WO-7.1 잔여 검증, `gui` 15-2 이후이다. 미결은 위 손실 UDP 간헐 실패 조사다. 각 프로젝트의 PROGRESS.md 와 [통신 규약](rdbms/docs/protocol.md)을 따른다.
 - 11단계 검증 : Windows의 Node.js 24.21.0 / TypeScript 6.0.3에서 `npm test` 888개 중 887개 통과, 1개 건너뜀(Windows에서 SIGTERM을 받을 수 없는 유닉스 전용 시험), 실패 0. bun 1.3.14에서는 통합 시험 87개를 시험 러너와 데몬 모두 bun으로 돌려 85개 통과, 2개 건너뜀(bun의 TLS 최소 버전 제약, SIGTERM)이다. 결함을 일부러 주입한 빌드에서 새 시험이 실패하는지 확인했다(모두 잡힘).
   당시 미확인 항목 중 Node.js 22, 실제 Java 6 TLSv1, 뷰 컬럼·인덱스 이름 생략은 이번 후속 작업에서 해소했다. 리눅스·macOS와 실제 터미널 앱의 탭 닫기는 미검증이다.
 - 2026-10-16 : 사용자 결정 3건을 반영하고 9단계(통신)를 완료했다. 프로토콜 명세, 세 접속 경로, 클라이언트, 정상 종료 순서와 제어 요청. 세부는 [rdbms/PROGRESS.md](rdbms/PROGRESS.md).
@@ -53,7 +54,7 @@
 | `pythonDriver` | `org.duckdns.hjow.helloworlddb.pythondriver` (import `helloworlddb`) | PY-1 ~ PY-6 | PY-3 완료. 최신 회귀 Python 3.2·3.13.1 각 124개 통과. TLS·UDP는 PY-4·PY-5 | `rdbms`·`nodejsDriver` 완료, 사용자 작업 지시 (충족) | [pythonDriver/PROGRESS.md](pythonDriver/PROGRESS.md) |
 | `jdbc8` | `org.duckdns.hjow.helloworlddb.jdbc8` | 13-1 ~ 13-5 | 13-1 ~ 13-5·새 API 완료. 기존 130·확장 50·소비자 6개 및 Linux DBeaver 확인 통과 | 선행 조건 충족 | [jdbc8/PROGRESS.md](jdbc8/PROGRESS.md) |
 | `jdbc6` | `org.duckdns.hjow.helloworlddb.jdbc6` | 14-1 ~ 14-5 | 14-1 ~ 14-5·prepare/describe·cancel 완료. Java 6·7·8·21·25 검증 | `rdbms`·`nodejsDriver` 완료, 사용자 작업 지시 (충족) | [jdbc6/PROGRESS.md](jdbc6/PROGRESS.md) |
-| `unixodbc` | C++ (패키지명 규칙 대상 아님) | UO-0 ~ UO-13 | UO-0 완료, UO-1 빌드 골격. ODBC 함수 미구현 | 사용자 작업 지시 (환경·계획까지) | [unixodbc/PROGRESS.md](unixodbc/PROGRESS.md) |
+| `unixodbc` | C++ (패키지명 규칙 대상 아님) | UO-0 ~ UO-13 | UO-1 ~ UO-13 구현·검증 완료(dev/release/asan 각 16개 통과). UO-0.10 다른 배포판·macOS 실제 빌드는 환경상 미시험 | 사용자 작업 지시 (충족) | [unixodbc/PROGRESS.md](unixodbc/PROGRESS.md) |
 | `winodbc` | C++ (패키지명 규칙 대상 아님) | WO-0 ~ WO-13 | WO-10까지 구현·검증(카탈로그·기능 보고, TLS 포함). WO-8.7 실제 Manager 풀 검증·WO-7.1 공유 DESC 해제는 잔여, WO-11(UDP) 이후 미착수 | 사용자 작업 지시 (충족) | [winodbc/PROGRESS.md](winodbc/PROGRESS.md) |
 | `gui` | `org.duckdns.hjow.helloworlddb.gui` | 15-1 ~ 15-4, 16 | 15-1 구현·시험 완료(자바 8·Swing, 주 화면 뼈대). 실제 한글 입력기 확인 잔여, 15-2 이후 미착수 | `jdbc8` 완료, 사용자 착수 지시 (충족) | [gui/PROGRESS.md](gui/PROGRESS.md) |
 
@@ -114,6 +115,8 @@ Java 6·7은 사용자가 지정한 `C:\Program Files\Java\jdk1.6.0_45`·`C:\Pro
 JDBC의 자바 지원 범위·인터페이스 버전·프로젝트 이름은 2026-10-16 사용자 결정으로 확정했다. `jdbc6`는 자바 6~7용 JDBC 4.0과 자바 8 이상 실행 호환, `jdbc8`은 자바 8 이상용 JDBC 4.2이다. 2026-10-20 추가 지시로 jdbc6 14-5와 서버 확장 연동을 완료했고 jdbc8은 13-4 및 공통 통신 회귀까지 마쳤다. 공통 URL·접속 속성과 프로토콜을 공유하며 JDBC 계층은 각 Java API 기준으로 유지한다.
 
 ## 작업 이력
+
+- 2026-12-24 : 사용자 지시로 `unixodbc` 미비 작업을 완료했다. ODBC 3.8 Core·카탈로그·트랜잭션·descriptor·배열·DAE·prepare/describe/cancel, TCP·OpenSSL 3 TLS·UDP 신뢰성 계층, ICU NFKC SCRAM, Setup 라이브러리, 설치·패키지 스크립트와 단위·Manager 통합 시험을 구현했다. Debian 13.7 / GCC 14.2.0 / CMake 4.4.4 / unixODBC 2.3.12 / OpenSSL 3.5.10 / ICU 76.1 / Node.js 26.15.1 에서 `dev`·`release`·`asan` CTest 각 16개(합계 48개) 통과, 실패·건너뜀 0. `isql`·`iusql`·pyodbc 5.2.0 확인. 다른 배포판·macOS·32비트·DBeaver/LibreOffice 화면은 미시험으로 남겼다. 상세는 [unixodbc/PROGRESS.md](unixodbc/PROGRESS.md). 커밋·푸시는 하지 않았다.
 
 - 2026-12-24 : 사용자 지시로 `gui` 의 기본 룩앤필을 Nimbus 로 바꾸고 설정 창과 SQL 구문 강조·줄번호(SyntaxPane 1.2.3, Apache 2.0, `gui/lib/`)를 넣었다. 자바 8·17·25 에서 150개 통과. 커밋·푸시는 하지 않았다.
 
